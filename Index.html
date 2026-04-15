@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>KingdomCards — Build Your Legacy</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700;900&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --gold:      #c9a227;
+  --gold-lt:   #f0d060;
+  --gold-dim:  rgba(201,162,39,.18);
+  --dark:      #070503;
+  --brown:     #100c03;
+  --stone:     #1a1408;
+  --parchment: #e8d9b0;
+  --muted:     #9c8a6a;
+  --red:       #b54040;
+  --green:     #3a7a50;
+  --blue:      #3a5a8a;
+}
+
+*,*::before,*::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--dark);
+  color: var(--parchment);
+  font-family: 'Crimson Text', Georgia, serif;
+  font-size: 17px;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── CANVAS ── */
+#bgCanvas {
+  position: fixed; inset: 0; z-index: 0;
+  pointer-events: none; opacity: .45;
+}
+
+/* ── SETUP SCREEN ── */
+#setupScreen {
+  position: fixed; inset: 0; z-index: 100;
+  background: radial-gradient(ellipse at 50% 40%, rgba(201,162,39,.07), transparent 65%),
+              linear-gradient(160deg, #050300 0%, #0f0a02 100%);
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; gap: 2rem; padding: 2rem;
+}
+
+.setup-logo {
+  font-family: 'Cinzel', serif;
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  font-weight: 900;
+  letter-spacing: .1em;
+  background: linear-gradient(160deg,#6b4e00 0%,#c9a227 30%,#f0d060 55%,#c9a227 80%,#6b4e00 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+  filter: drop-shadow(0 4px 24px rgba(201,162,39,.4));
+}
+
+.setup-sub {
+  font-family: 'Cinzel', serif;
+  font-size: .85rem; letter-spacing: .3em;
+  color: var(--gold); opacity: .65;
+  text-transform: uppercase;
+  margin-top: -.8rem;
+}
+
+.setup-box {
+  background: rgba(26,20,8,.95);
+  border: 1px solid rgba(201,162,39,.35);
+  border-radius: 16px;
+  padding: 2rem 2.5rem;
+  width: 100%; max-width: 460px;
+  display: flex; flex-direction: column; gap: 1.2rem;
+}
+
+.setup-box label {
+  font-family: 'Cinzel', serif;
+  font-size: .8rem; letter-spacing: .12em;
+  color: var(--muted); text-transform: uppercase;
+  display: block; margin-bottom: .3rem;
+}
+
+.setup-box input, .setup-box select {
+  width: 100%;
+  background: rgba(0,0,0,.5);
+  border: 1px solid rgba(201,162,39,.3);
+  border-radius: 8px;
+  padding: .6rem 1rem;
+  color: var(--parchment);
+  font-family: 'Cinzel', serif;
+  font-size: .9rem;
+  outline: none;
+  transition: border-color .2s;
+}
+
+.setup-box input:focus, .setup-box select:focus {
+  border-color: var(--gold);
+}
+
+.setup-box select option { background: #1a1408; }
+
+#playerInputs { display: flex; flex-direction: column; gap: .8rem; }
+
+.btn-start {
+  background: linear-gradient(135deg, #7a4e00, #c9a227, #7a4e00);
+  background-size: 200%;
+  border: none; color: var(--dark);
+  padding: .8rem 2rem;
+  font-family: 'Cinzel', serif; font-size: .9rem; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase;
+  border-radius: 6px; cursor: pointer;
+  transition: all .3s;
+  box-shadow: 0 0 20px rgba(201,162,39,.25);
+}
+.btn-start:hover {
+  background-position: 100%;
+  box-shadow: 0 0 36px rgba(201,162,39,.45);
+  transform: translateY(-2px);
+}
+
+/* ── MAIN GAME LAYOUT ── */
+#gameScreen { display: none; position: relative; z-index: 1; }
+
+/* ── TOP BAR ── */
+.topbar {
+  position: sticky; top: 0; z-index: 50;
+  background: rgba(7,5,3,.92); backdrop-filter: blur(16px);
+  border-bottom: 1px solid rgba(201,162,39,.22);
+  padding: .6rem 1.5rem;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: .5rem;
+}
+
+.topbar-logo {
+  font-family: 'Cinzel', serif; font-size: 1rem;
+  color: var(--gold); letter-spacing: .2em;
+}
+
+.topbar-meta {
+  display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;
+}
+
+.meta-chip {
+  background: rgba(201,162,39,.1);
+  border: 1px solid rgba(201,162,39,.25);
+  border-radius: 20px;
+  padding: .3rem .9rem;
+  font-family: 'Cinzel', serif; font-size: .72rem;
+  color: var(--gold); letter-spacing: .08em;
+}
+
+.meta-chip.active {
+  background: rgba(201,162,39,.2);
+  border-color: var(--gold);
+  color: var(--gold-lt);
+}
+
+/* ── WINNER BANNER ── */
+#winnerBanner {
+  display: none;
+  position: fixed; inset: 0; z-index: 200;
+  background: rgba(0,0,0,.75); backdrop-filter: blur(8px);
+  align-items: center; justify-content: center;
+}
+
+.winner-box {
+  background: linear-gradient(160deg, #1a1408, #0a0703);
+  border: 2px solid var(--gold);
+  border-radius: 20px;
+  padding: 3rem;
+  text-align: center;
+  box-shadow: 0 0 60px rgba(201,162,39,.4);
+  animation: popIn .5s cubic-bezier(.34,1.56,.64,1) both;
+}
+@keyframes popIn {
+  from { opacity:0; transform: scale(.7); }
+  to   { opacity:1; transform: scale(1); }
+}
+
+.winner-crown { font-size: 4rem; margin-bottom: .5rem; }
+.winner-title {
+  font-family: 'Cinzel', serif; font-size: 2rem; font-weight: 900;
+  color: var(--gold-lt); letter-spacing: .1em; margin-bottom: .3rem;
+}
+.winner-name {
+  font-family: 'Cinzel', serif; font-size: 1.4rem;
+  color: var(--gold); margin-bottom: 1.5rem;
+}
+.winner-stats {
+  font-size: .95rem; color: var(--muted); margin-bottom: 1.5rem;
+  line-height: 1.7;
+}
+
+/* ── TRADER MODAL ── */
+#traderModal {
+  display: none;
+  position: fixed; inset: 0; z-index: 150;
+  background: rgba(0,0,0,.65); backdrop-filter: blur(6px);
+  align-items: center; justify-content: center;
+}
+
+.trader-box {
+  background: linear-gradient(160deg, #2a1808, #100a02);
+  border: 2px solid #f90;
+  border-radius: 16px;
+  padding: 2rem;
+  max-width: 400px; width: 90%;
+  text-align: center;
+  animation: popIn .4s cubic-bezier(.34,1.56,.64,1) both;
+}
+
+.trader-icon { font-size: 3.5rem; margin-bottom: .5rem; }
+.trader-title {
+  font-family: 'Cinzel', serif; font-size: 1.2rem;
+  color: #ffa500; letter-spacing: .08em; margin-bottom: .3rem;
+}
+.trader-desc {
+  font-size: .95rem; color: var(--muted);
+  margin-bottom: 1.2rem; line-height: 1.6;
+}
+.trader-offer {
+  background: rgba(0,0,0,.4);
+  border: 1px solid rgba(255,165,0,.3);
+  border-radius: 10px; padding: .9rem;
+  margin-bottom: 1.2rem;
+  font-family: 'Cinzel', serif; font-size: .9rem;
+  color: var(--parchment);
+}
+.offer-arrow { color: #ffa500; font-size: 1.2rem; margin: 0 .5rem; }
+
+/* ── ATTACK MODAL ── */
+#attackModal {
+  display: none;
+  position: fixed; inset: 0; z-index: 150;
+  background: rgba(0,0,0,.65); backdrop-filter: blur(6px);
+  align-items: center; justify-content: center;
+}
+
+.attack-box {
+  background: linear-gradient(160deg, #1e0808, #0a0202);
+  border: 2px solid var(--red);
+  border-radius: 16px; padding: 2rem;
+  max-width: 380px; width: 90%;
+  animation: popIn .4s cubic-bezier(.34,1.56,.64,1) both;
+}
+
+.attack-title {
+  font-family: 'Cinzel', serif; font-size: 1.2rem;
+  color: #e06060; letter-spacing: .08em;
+  text-align: center; margin-bottom: 1rem;
+}
+
+.attack-targets { display: flex; flex-direction: column; gap: .6rem; }
+
+.target-btn {
+  background: rgba(180,60,60,.15);
+  border: 1px solid rgba(180,60,60,.4);
+  border-radius: 10px; padding: .8rem 1.2rem;
+  cursor: pointer; color: var(--parchment);
+  font-family: 'Crimson Text', serif; font-size: 1rem;
+  text-align: left; display: flex; justify-content: space-between;
+  align-items: center; transition: all .2s;
+}
+.target-btn:hover {
+  background: rgba(180,60,60,.3);
+  border-color: var(--red);
+  transform: translateX(4px);
+}
+
+.target-def {
+  font-family: 'Cinzel', serif; font-size: .72rem;
+  color: #e08080; letter-spacing: .06em;
+}
+
+/* ── MAIN LAYOUT ── */
+.game-main {
+  display: grid;
+  grid-template-columns: 1fr 340px;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .game-main { grid-template-columns: 1fr; }
+}
+
+/* ── PLAYERS GRID ── */
+.players-area { display: flex; flex-direction: column; gap: 1.2rem; }
+
+.player-panel {
+  background: linear-gradient(150deg, rgba(26,20,8,.95), rgba(10,7,2,.98));
+  border: 1px solid rgba(201,162,39,.2);
+  border-radius: 14px;
+  padding: 1.4rem;
+  transition: border-color .3s, box-shadow .3s;
+  position: relative; overflow: hidden;
+}
+
+.player-panel::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  opacity: 0; transition: opacity .3s;
+}
+
+.player-panel.is-current {
+  border-color: rgba(201,162,39,.55);
+  box-shadow: 0 0 28px rgba(201,162,39,.12), inset 0 0 40px rgba(201,162,39,.03);
+}
+.player-panel.is-current::before { opacity: 1; }
+
+.player-panel.is-winner {
+  border-color: var(--gold);
+  box-shadow: 0 0 40px rgba(201,162,39,.3);
+}
+
+.ph {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 1rem; flex-wrap: wrap; gap: .5rem;
+}
+
+.p-name {
+  font-family: 'Cinzel', serif; font-size: 1.3rem; font-weight: 700;
+  color: var(--gold-lt); letter-spacing: .04em;
+}
+
+.p-badge {
+  font-family: 'Cinzel', serif; font-size: .65rem; letter-spacing: .12em;
+  padding: .25rem .7rem; border-radius: 20px;
+  text-transform: uppercase;
+}
+
+.badge-turn { background: rgba(201,162,39,.2); border: 1px solid var(--gold); color: var(--gold-lt); }
+.badge-wait { background: rgba(100,80,40,.15); border: 1px solid rgba(201,162,39,.2); color: var(--muted); }
+.badge-win  { background: rgba(201,162,39,.3); border: 1px solid var(--gold); color: var(--gold-lt); }
+
+/* Resources row */
+.res-row {
+  display: flex; gap: .7rem; flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.res-tile {
+  flex: 1; min-width: 65px;
+  background: rgba(0,0,0,.4);
+  border: 1px solid rgba(201,162,39,.15);
+  border-radius: 10px;
+  padding: .5rem .4rem;
+  text-align: center;
+  transition: border-color .2s;
+}
+
+.res-tile:hover { border-color: rgba(201,162,39,.35); }
+
+.res-emoji { font-size: 1.4rem; display: block; }
+.res-val {
+  font-family: 'Cinzel', serif; font-size: 1.3rem; font-weight: 700;
+  color: var(--gold-lt); display: block; line-height: 1.1;
+}
+.res-lbl {
+  font-family: 'Cinzel', serif; font-size: .55rem; letter-spacing: .1em;
+  color: var(--muted); text-transform: uppercase; display: block;
+}
+
+/* Board chips */
+.board-row { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+
+.chip {
+  display: inline-flex; align-items: center; gap: .35rem;
+  background: rgba(26,17,8,.8);
+  border: 1px solid rgba(201,162,39,.2);
+  border-radius: 8px; padding: .3rem .7rem;
+  font-size: .82rem; color: var(--muted);
+}
+.chip.special { border-color: rgba(201,162,39,.5); color: var(--gold); }
+.chip.victory { border-color: var(--gold); color: var(--gold-lt); background: rgba(201,162,39,.1); }
+
+/* Progress bar (Outposts / Kingdom Hall progress) */
+.progress-row { margin-bottom: 1rem; }
+.progress-label {
+  font-family: 'Cinzel', serif; font-size: .7rem; letter-spacing: .08em;
+  color: var(--muted); text-transform: uppercase; margin-bottom: .3rem;
+  display: flex; justify-content: space-between;
+}
+.progress-bar {
+  height: 6px; background: rgba(0,0,0,.5);
+  border-radius: 4px; overflow: hidden;
+  border: 1px solid rgba(201,162,39,.15);
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), var(--gold-lt));
+  border-radius: 4px;
+  transition: width .4s ease;
+}
+
+/* Action row */
+.action-row {
+  display: flex; flex-wrap: wrap; gap: .6rem;
+  padding-top: .8rem;
+  border-top: 1px solid rgba(201,162,39,.12);
+}
+
+/* ── BUTTONS ── */
+.btn {
+  display: inline-flex; align-items: center; gap: .4rem;
+  padding: .45rem 1rem;
+  font-family: 'Cinzel', serif; font-size: .75rem; font-weight: 600;
+  letter-spacing: .07em; text-transform: uppercase;
+  border: none; border-radius: 6px;
+  cursor: pointer; transition: all .2s;
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, #7a4e00, #c9a227);
+  color: var(--dark);
+  box-shadow: 0 2px 10px rgba(201,162,39,.2);
+}
+.btn-gold:hover:not(:disabled) {
+  box-shadow: 0 4px 18px rgba(201,162,39,.4);
+  transform: translateY(-2px);
+}
+
+.btn-red {
+  background: rgba(120,40,40,.6);
+  border: 1px solid rgba(180,60,60,.4);
+  color: #f08080;
+}
+.btn-red:hover:not(:disabled) {
+  background: rgba(160,50,50,.7);
+  border-color: #e06060;
+}
+
+.btn-green {
+  background: rgba(40,100,60,.6);
+  border: 1px solid rgba(60,150,80,.4);
+  color: #80e0a0;
+}
+.btn-green:hover:not(:disabled) {
+  background: rgba(50,120,70,.7);
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid rgba(201,162,39,.3);
+  color: var(--gold);
+}
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--gold);
+  background: rgba(201,162,39,.08);
+}
+
+.btn:disabled {
+  opacity: .4; cursor: not-allowed; transform: none !important;
+}
+
+/* ── RIGHT PANEL (Market + Log) ── */
+.right-panel { display: flex; flex-direction: column; gap: 1.2rem; }
+
+.panel-box {
+  background: linear-gradient(150deg, rgba(20,14,5,.97), rgba(8,5,1,.99));
+  border: 1px solid rgba(201,162,39,.2);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.panel-head {
+  background: rgba(201,162,39,.07);
+  border-bottom: 1px solid rgba(201,162,39,.18);
+  padding: .7rem 1.2rem;
+  font-family: 'Cinzel', serif; font-size: .82rem;
+  color: var(--gold); letter-spacing: .1em; text-transform: uppercase;
+  display: flex; align-items: center; gap: .5rem;
+}
+
+.panel-body { padding: 1rem; }
+
+/* Market cards */
+.market-grid {
+  display: flex; flex-direction: column; gap: .6rem;
+}
+
+.mcard {
+  background: rgba(26,17,8,.7);
+  border: 1px solid rgba(201,162,39,.18);
+  border-radius: 10px; padding: .7rem .9rem;
+  display: flex; align-items: center; gap: .8rem;
+  transition: border-color .2s, background .2s;
+  cursor: default;
+}
+.mcard:hover { border-color: rgba(201,162,39,.4); background: rgba(30,22,10,.85); }
+.mcard:has(button:disabled) { opacity: .6; }
+
+.mcard-icon { font-size: 1.6rem; flex-shrink: 0; }
+.mcard-info { flex: 1; min-width: 0; }
+.mcard-name {
+  font-family: 'Cinzel', serif; font-size: .82rem;
+  color: var(--gold-lt); letter-spacing: .04em; margin-bottom: .15rem;
+}
+.mcard-cost { font-size: .75rem; color: var(--muted); margin-bottom: .15rem; }
+.mcard-desc { font-size: .72rem; color: rgba(156,138,106,.6); line-height: 1.3; }
+
+.mcard-btn {
+  flex-shrink: 0;
+  background: rgba(201,162,39,.12);
+  border: 1px solid rgba(201,162,39,.3);
+  color: var(--gold);
+  padding: .3rem .6rem;
+  font-family: 'Cinzel', serif; font-size: .65rem; letter-spacing: .06em;
+  border-radius: 6px; cursor: pointer;
+  transition: all .2s; white-space: nowrap;
+}
+.mcard-btn:hover:not(:disabled) {
+  background: rgba(201,162,39,.22); border-color: var(--gold);
+}
+.mcard-btn:disabled { opacity: .35; cursor: not-allowed; }
+.mcard-btn.victory-btn {
+  background: rgba(201,162,39,.2);
+  border-color: var(--gold);
+  color: var(--gold-lt);
+  font-weight: bold;
+}
+
+/* Log */
+.log-scroll {
+  max-height: 260px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 0;
+  padding: .8rem 1rem;
+}
+.log-scroll::-webkit-scrollbar { width: 4px; }
+.log-scroll::-webkit-scrollbar-track { background: transparent; }
+.log-scroll::-webkit-scrollbar-thumb { background: rgba(201,162,39,.2); border-radius: 4px; }
+
+.log-entry {
+  padding: .3rem 0;
+  border-bottom: 1px solid rgba(201,162,39,.07);
+  font-family: 'Fira Code', monospace;
+  font-size: .72rem; color: #a09070;
+  line-height: 1.45;
+}
+.log-entry:first-child { color: var(--gold); }
+.log-entry.log-combat { color: #e08080; }
+.log-entry.log-trade  { color: #80c080; }
+.log-entry.log-build  { color: #80a0e0; }
+.log-entry.log-win    { color: var(--gold-lt); font-weight: bold; }
+
+/* Modal shared buttons */
+.modal-btns { display: flex; gap: .8rem; justify-content: center; margin-top: 1.2rem; flex-wrap: wrap; }
+
+.btn-modal-accept {
+  background: linear-gradient(135deg, #2d5a3a, #40916c);
+  border: none; color: #d0f0e0;
+  padding: .6rem 1.5rem;
+  font-family: 'Cinzel', serif; font-size: .82rem; letter-spacing: .08em;
+  border-radius: 8px; cursor: pointer; transition: all .2s;
+}
+.btn-modal-accept:hover { box-shadow: 0 4px 16px rgba(64,145,108,.4); transform: translateY(-2px); }
+
+.btn-modal-decline {
+  background: rgba(120,40,40,.4);
+  border: 1px solid rgba(180,60,60,.4);
+  color: #f08080;
+  padding: .6rem 1.5rem;
+  font-family: 'Cinzel', serif; font-size: .82rem; letter-spacing: .08em;
+  border-radius: 8px; cursor: pointer; transition: all .2s;
+}
+.btn-modal-decline:hover { background: rgba(160,50,50,.5); }
+
+.btn-modal-close {
+  background: rgba(201,162,39,.1);
+  border: 1px solid rgba(201,162,39,.3);
+  color: var(--gold);
+  padding: .6rem 1.5rem;
+  font-family: 'Cinzel', serif; font-size: .82rem;
+  border-radius: 8px; cursor: pointer; transition: all .2s;
+}
+.btn-modal-close:hover { background: rgba(201,162,39,.18); }
+
+/* ── TOAST ── */
+#toast {
+  position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%);
+  z-index: 999; pointer-events: none;
+  display: flex; flex-direction: column; gap: .5rem; align-items: center;
+}
+
+.toast-msg {
+  background: rgba(26,17,8,.95);
+  border: 1px solid rgba(201,162,39,.4);
+  border-radius: 30px; padding: .5rem 1.4rem;
+  font-family: 'Cinzel', serif; font-size: .8rem;
+  color: var(--gold-lt); letter-spacing: .06em;
+  animation: toastIn .3s ease, toastOut .3s ease 2.5s forwards;
+  box-shadow: 0 4px 16px rgba(0,0,0,.5);
+}
+.toast-msg.err { border-color: rgba(180,60,60,.5); color: #f08080; }
+.toast-msg.ok  { border-color: rgba(60,150,80,.5); color: #80e0a0; }
+
+@keyframes toastIn  { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform: translateY(0); } }
+@keyframes toastOut { from { opacity:1; } to { opacity:0; } }
+
+/* ── RESOURCE PULSE ANIMATION ── */
+@keyframes resFlash {
+  0%   { background: rgba(201,162,39,.3); }
+  100% { background: rgba(0,0,0,.4); }
+}
+.res-tile.flash { animation: resFlash .5s ease; }
+
+/* ── COLLECTION BADGE ── */
+.collected-badge {
+  display: inline-flex; align-items: center; gap: .3rem;
+  font-family: 'Cinzel', serif; font-size: .65rem;
+  color: #80e0a0; letter-spacing: .08em;
+  background: rgba(40,100,60,.2);
+  border: 1px solid rgba(60,150,80,.3);
+  border-radius: 20px; padding: .2rem .6rem;
+}
+
+/* ── SETUP COUNT TOGGLE ── */
+.count-row {
+  display: flex; align-items: center; gap: .8rem;
+}
+.count-btn {
+  width: 32px; height: 32px;
+  background: rgba(201,162,39,.1);
+  border: 1px solid rgba(201,162,39,.3);
+  border-radius: 50%; color: var(--gold);
+  font-size: 1.2rem; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .2s;
+}
+.count-btn:hover { background: rgba(201,162,39,.2); }
+.count-display {
+  font-family: 'Cinzel', serif; font-size: 1.4rem;
+  color: var(--gold-lt); min-width: 24px; text-align: center;
+}
+
+</style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+
+<!-- ══════════════════ SETUP SCREEN ══════════════════ -->
+<div id="setupScreen">
+  <div class="setup-logo">KingdomCards</div>
+  <p class="setup-sub">Forge Your Dynasty · One Card at a Time</p>
+
+  <div class="setup-box">
+    <div>
+      <label>Number of Players</label>
+      <div class="count-row">
+        <button class="count-btn" id="countMinus">−</button>
+        <span class="count-display" id="countDisplay">2</span>
+        <button class="count-btn" id="countPlus">+</button>
+      </div>
+    </div>
+    <div id="playerInputs"></div>
+    <button class="btn-start" id="startBtn">⚔ Begin Campaign</button>
+  </div>
+</div>
+
+<!-- ══════════════════ GAME SCREEN ══════════════════ -->
+<div id="gameScreen">
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="topbar-logo">⚔ KingdomCards</div>
+    <div class="topbar-meta">
+      <span class="meta-chip" id="chipLobby">Code: —</span>
+      <span class="meta-chip active" id="chipTurn">Turn 1</span>
+      <span class="meta-chip" id="chipCurrent">—</span>
+    </div>
+  </div>
+
+  <!-- MAIN LAYOUT -->
+  <div class="game-main">
+
+    <!-- LEFT: Players -->
+    <div class="players-area" id="playersArea"></div>
+
+    <!-- RIGHT: Market + Log -->
+    <div class="right-panel">
+
+      <div class="panel-box">
+        <div class="panel-head">📜 Card Market</div>
+        <div class="panel-body">
+          <div class="market-grid" id="marketGrid"></div>
+        </div>
+      </div>
+
+      <div class="panel-box">
+        <div class="panel-head">📋 Game Log</div>
+        <div class="log-scroll" id="gameLog"></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ WINNER MODAL ══════════════════ -->
+<div id="winnerBanner">
+  <div class="winner-box">
+    <div class="winner-crown">👑</div>
+    <div class="winner-title">Victory!</div>
+    <div class="winner-name" id="winnerName">—</div>
+    <div class="winner-stats" id="winnerStats"></div>
+    <button class="btn-start" onclick="location.reload()" style="margin-top:.5rem;">⚔ New Game</button>
+  </div>
+</div>
+
+<!-- ══════════════════ TRADER MODAL ══════════════════ -->
+<div id="traderModal">
+  <div class="trader-box">
+    <div class="trader-icon">🧙</div>
+    <div class="trader-title">A Wandering Trader Appears!</div>
+    <div class="trader-desc">A mysterious merchant offers you a deal. Choose wisely.</div>
+    <div class="trader-offer" id="traderOfferText">—</div>
+    <div class="modal-btns">
+      <button class="btn-modal-accept" id="btnAcceptTrade">✓ Accept Trade</button>
+      <button class="btn-modal-decline" id="btnDeclineTrade">✗ Decline</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ ATTACK MODAL ══════════════════ -->
+<div id="attackModal">
+  <div class="attack-box">
+    <div class="attack-title">⚔️ Choose Your Target</div>
+    <div class="attack-targets" id="attackTargets"></div>
+    <div class="modal-btns">
+      <button class="btn-modal-close" onclick="closeModal('attackModal')">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════ TOAST ══════════════════ -->
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  KingdomCards — Full Alpha Game Engine
+// ════════════════════════════════════════════════════════
+
+const CARDS = {
+  citizen:     { id:'citizen',     name:'Citizen',      type:'unit',     icon:'🧑',  cost:{food:2},                  produces:{food:1},          atk:0, def:0, description:'Produces 1 Food each turn.' },
+  warrior:     { id:'warrior',     name:'Warrior',      type:'military', icon:'⚔️',  cost:{food:2, gold:3},          produces:{},                atk:3, def:2, description:'ATK 3 · DEF 2. Attacks and steals resources.' },
+  builder:     { id:'builder',     name:'Builder',      type:'unit',     icon:'🔨',  cost:{food:1, wood:1},          produces:{wood:1, stone:1},  atk:0, def:0, description:'Produces 1 Wood and 1 Stone each turn.' },
+  territory:   { id:'territory',   name:'Territory',    type:'land',     icon:'🏕️',  cost:{gold:4},                  produces:{gold:2},           atk:0, def:0, description:'Produces 2 Gold each turn.' },
+  outpost:     { id:'outpost',     name:'Outpost',      type:'building', icon:'🏯',  cost:{wood:3, stone:2},         produces:{},                atk:0, def:0, description:'Expands territory. Need 3 for Kingdom Hall.' },
+  cityHall:    { id:'cityHall',    name:'City Hall',    type:'building', icon:'🏙️',  cost:{wood:5, stone:5, food:3}, produces:{},                atk:0, def:0, description:'Doubles all resource production. Required for win.' },
+  kingdomHall: { id:'kingdomHall', name:'Kingdom Hall', type:'victory',  icon:'👑',  cost:{gold:10},                 produces:{},                atk:0, def:0, description:'WIN: Needs City Hall + 3 Outposts + 10 Gold.' },
+};
+
+const MARKET_ORDER = ['citizen','warrior','builder','territory','outpost','cityHall','kingdomHall'];
+
+const TRADER_OFFERS = [
+  { give:{wood:3},  receive:{gold:2} },
+  { give:{food:4},  receive:{stone:3} },
+  { give:{stone:2}, receive:{food:4} },
+  { give:{gold:2},  receive:{wood:4} },
+  { give:{food:3},  receive:{gold:2} },
+  { give:{stone:3}, receive:{wood:5} },
+];
+
+const RES_META = {
+  food:  { emoji:'🍎', label:'Food'  },
+  wood:  { emoji:'🪵', label:'Wood'  },
+  stone: { emoji:'🪨', label:'Stone' },
+  gold:  { emoji:'🪙', label:'Gold'  },
+};
+
+let game = null;
+
+// ─────────────────────────────────────────────
+//  SETUP SCREEN LOGIC
+// ─────────────────────────────────────────────
+let playerCount = 2;
+const defaultNames = ['Alisher','Alim','Player 3','Player 4'];
+
+function updateSetupInputs() {
+  document.getElementById('countDisplay').textContent = playerCount;
+  const container = document.getElementById('playerInputs');
+  container.innerHTML = '';
+  for (let i = 0; i < playerCount; i++) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <label>Player ${i+1} Name</label>
+      <input type="text" id="pname${i}" value="${defaultNames[i]}" maxlength="18" placeholder="Player ${i+1}"/>
+    `;
+    container.appendChild(wrap);
+  }
+}
+
+document.getElementById('countMinus').addEventListener('click', () => {
+  if (playerCount > 1) { playerCount--; updateSetupInputs(); }
+});
+document.getElementById('countPlus').addEventListener('click', () => {
+  if (playerCount < 4) { playerCount++; updateSetupInputs(); }
+});
+
+document.getElementById('startBtn').addEventListener('click', () => {
+  const names = [];
+  for (let i = 0; i < playerCount; i++) {
+    const val = document.getElementById(`pname${i}`).value.trim();
+    names.push(val || `Player ${i+1}`);
+  }
+  startGame(names);
+});
+
+// Init setup
+updateSetupInputs();
+
+// ─────────────────────────────────────────────
+//  BACKGROUND PARTICLES
+// ─────────────────────────────────────────────
+(function(){
+  const canvas = document.getElementById('bgCanvas');
+  const ctx    = canvas.getContext('2d');
+  let W, H;
+  const pts = [];
+
+  function resize() { W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+  resize();
+  window.addEventListener('resize', resize);
+
+  for (let i = 0; i < 70; i++) {
+    pts.push({ x: Math.random()*4000, y: Math.random()*4000,
+               r: Math.random()*1.1+.3, s: Math.random()*.3+.07,
+               o: Math.random()*.4+.07 });
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    pts.forEach(p => {
+      p.y -= p.s;
+      if (p.y < 0) p.y = H + 5;
+      ctx.beginPath();
+      ctx.arc(p.x % W, p.y % H, p.r, 0, Math.PI*2);
+      ctx.fillStyle = `rgba(201,162,39,${p.o})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ─────────────────────────────────────────────
+//  GAME ENGINE UTILS
+// ─────────────────────────────────────────────
+function generateLobbyCode() {
+  const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ', D = '0123456789';
+  return `${L[rand(L.length)]}${L[rand(L.length)]}-${D[rand(10)]}${D[rand(10)]}${D[rand(10)]}`;
+}
+
+function rand(n) { return Math.floor(Math.random() * n); }
+
+function canAfford(player, cost) {
+  return Object.entries(cost).every(([r, a]) => (player.resources[r] || 0) >= a);
+}
+
+function deductCost(player, cost) {
+  Object.entries(cost).forEach(([r, a]) => { player.resources[r] -= a; });
+}
+
+function addResources(player, gains) {
+  Object.entries(gains).forEach(([r, a]) => {
+    player.resources[r] = (player.resources[r] || 0) + a;
+  });
+}
+
+function fmtRes(obj) {
+  return Object.entries(obj).filter(([,v]) => v > 0)
+    .map(([k,v]) => `${v} ${RES_META[k]?.emoji || k}`).join('  ') || '—';
+}
+
+function randomTraderInterval() { return rand(3) + 3; }
+
+// ─────────────────────────────────────────────
+//  GAME STATE
+// ─────────────────────────────────────────────
+function createPlayer(name) {
+  return {
+    name,
+    resources: { food:5, wood:3, stone:3, gold:2 },
+    board: [ {...CARDS.citizen}, {...CARDS.warrior}, {...CARDS.builder} ],
+    hasCityHall:    false,
+    outpostCount:   0,
+    hasKingdomHall: false,
+    collected:      false,   // whether collected this turn
+  };
+}
+
+function startGame(names) {
+  game = {
+    lobbyCode:    generateLobbyCode(),
+    players:      names.map(createPlayer),
+    currentIdx:   0,
+    turnNumber:   1,
+    traderNext:   randomTraderInterval(),
+    traderOffer:  null,
+    winner:       null,
+    log:          [],
+  };
+
+  document.getElementById('setupScreen').style.display = 'none';
+  document.getElementById('gameScreen').style.display  = 'block';
+
+  addLog(`⚔️ KingdomCards begins! Lobby: ${game.lobbyCode}`, 'log-build');
+  addLog(`${game.players[0].name}'s turn first.`, '');
+  render();
+}
+
+// ─────────────────────────────────────────────
+//  LOGGING
+// ─────────────────────────────────────────────
+function addLog(msg, cls = '') {
+  game.log.unshift({ text: `[T${game.turnNumber}] ${msg}`, cls });
+  if (game.log.length > 80) game.log.pop();
+  renderLog();
+}
+
+function renderLog() {
+  const el = document.getElementById('gameLog');
+  el.innerHTML = game.log.map(e =>
+    `<div class="log-entry ${e.cls}">${e.text}</div>`
+  ).join('');
+}
+
+// ─────────────────────────────────────────────
+//  TOAST
+// ─────────────────────────────────────────────
+function toast(msg, type = '') {
+  const el = document.createElement('div');
+  el.className = `toast-msg ${type}`;
+  el.textContent = msg;
+  document.getElementById('toast').appendChild(el);
+  setTimeout(() => el.remove(), 2900);
+}
+
+// ─────────────────────────────────────────────
+//  TURN ACTIONS
+// ─────────────────────────────────────────────
+function doCollect() {
+  const p = game.players[game.currentIdx];
+  if (p.collected) { toast('Already collected this turn!', 'err'); return; }
+
+  const gains = { food:0, wood:0, stone:0, gold:0 };
+  p.board.forEach(c => {
+    if (c.produces) Object.entries(c.produces).forEach(([r,a]) => { gains[r] = (gains[r]||0)+a; });
+  });
+  if (p.hasCityHall) Object.keys(gains).forEach(r => gains[r] *= 2);
+
+  addResources(p, gains);
+  p.collected = true;
+  addLog(`${p.name} collected: ${fmtRes(gains)}`, '');
+  toast(`Collected: ${fmtRes(gains)}`, 'ok');
+
+  // Flash resource tiles
+  setTimeout(() => {
+    document.querySelectorAll(`#panel-${game.currentIdx} .res-tile`).forEach(t => {
+      t.classList.add('flash');
+      setTimeout(() => t.classList.remove('flash'), 520);
+    });
+  }, 50);
+
+  // Check trader
+  checkTrader();
+  render();
+}
+
+function checkTrader() {
+  if (game.turnNumber === game.traderNext && !game.traderOffer && !game.winner) {
+    const offer = TRADER_OFFERS[rand(TRADER_OFFERS.length)];
+    game.traderOffer = offer;
+    addLog(`🧙 Trader appears! ${fmtRes(offer.give)} → ${fmtRes(offer.receive)}`, 'log-trade');
+    openTraderModal(offer);
+  }
+}
+
+function doAcceptTrade() {
+  const p = game.players[game.currentIdx];
+  const offer = game.traderOffer;
+  if (!offer) return;
+
+  if (!canAfford(p, offer.give)) {
+    toast("Can't afford this trade!", 'err');
+    closeModal('traderModal');
+    game.traderOffer = null;
+    game.traderNext = game.turnNumber + randomTraderInterval();
+    render();
+    return;
+  }
+
+  deductCost(p, offer.give);
+  addResources(p, offer.receive);
+  addLog(`${p.name} traded: gave ${fmtRes(offer.give)}, got ${fmtRes(offer.receive)}`, 'log-trade');
+  toast(`Trade accepted! +${fmtRes(offer.receive)}`, 'ok');
+
+  game.traderOffer  = null;
+  game.traderNext   = game.turnNumber + randomTraderInterval();
+  closeModal('traderModal');
+  render();
+}
+
+function doDeclineTrade() {
+  const p = game.players[game.currentIdx];
+  addLog(`${p.name} declined the Trader's offer.`, 'log-trade');
+  game.traderOffer  = null;
+  game.traderNext   = game.turnNumber + randomTraderInterval();
+  closeModal('traderModal');
+  render();
+}
+
+function doPlayCard(cardId) {
+  if (game.winner) return;
+  const p = game.players[game.currentIdx];
+  const card = CARDS[cardId];
+  if (!card) return;
+
+  if (!canAfford(p, card.cost)) {
+    toast(`Can't afford ${card.name}! Need: ${fmtRes(card.cost)}`, 'err');
+    addLog(`${p.name} can't afford ${card.name}.`, '');
+    return;
+  }
+
+  if (cardId === 'kingdomHall') {
+    if (!p.hasCityHall) { toast('Need City Hall first!', 'err'); return; }
+    if (p.outpostCount < 3) { toast(`Need ${3-p.outpostCount} more Outpost(s)!`, 'err'); return; }
+  }
+
+  deductCost(p, card.cost);
+
+  if (cardId === 'cityHall') {
+    p.hasCityHall = true;
+    addLog(`${p.name} built City Hall! Production doubled.`, 'log-build');
+    toast('🏙️ City Hall built! Production ×2', 'ok');
+  } else if (cardId === 'outpost') {
+    p.outpostCount++;
+    p.board.push({...card});
+    addLog(`${p.name} built Outpost (${p.outpostCount}/3).`, 'log-build');
+    toast(`🏯 Outpost ${p.outpostCount}/3 built`, 'ok');
+  } else if (cardId === 'kingdomHall') {
+    p.hasKingdomHall = true;
+    p.board.push({...card});
+    game.winner = p.name;
+    addLog(`👑 ${p.name} built the Kingdom Hall — VICTORY!`, 'log-win');
+    showWinner(p);
+  } else {
+    p.board.push({...card});
+    addLog(`${p.name} played ${card.name}.`, 'log-build');
+    toast(`${card.icon} ${card.name} added to board`, 'ok');
+  }
+
+  render();
+}
+
+function doAttack(targetIdx) {
+  closeModal('attackModal');
+  if (game.winner) return;
+
+  const atk = game.players[game.currentIdx];
+  const def = game.players[targetIdx];
+
+  const atkWarriors = atk.board.filter(c => c.type === 'military');
+  if (atkWarriors.length === 0) {
+    toast('No Warriors to attack with!', 'err');
+    return;
+  }
+
+  const bestAtk = atkWarriors.reduce((a,b) => a.atk >= b.atk ? a : b);
+  const defWarriors = def.board.filter(c => c.type === 'military');
+  const totalDef = defWarriors.reduce((s, w) => s + (w.def||0), 0);
+
+  addLog(`⚔️ ${atk.name} (ATK ${bestAtk.atk}) → ${def.name} (DEF ${totalDef})`, 'log-combat');
+
+  if (bestAtk.atk > totalDef) {
+    const stealable = Object.entries(def.resources).filter(([,v]) => v > 0);
+    if (stealable.length === 0) {
+      addLog(`${atk.name} wins! ${def.name} has no resources.`, 'log-combat');
+      toast(`${atk.name} wins — nothing to steal`, 'ok');
+    } else {
+      const [stolen] = stealable[rand(stealable.length)];
+      def.resources[stolen]--;
+      atk.resources[stolen] = (atk.resources[stolen]||0) + 1;
+      addLog(`${atk.name} wins! Stole 1 ${RES_META[stolen].emoji} from ${def.name}.`, 'log-combat');
+      toast(`⚔️ Stole 1 ${RES_META[stolen].emoji} from ${def.name}!`, 'ok');
+    }
+  } else {
+    addLog(`${def.name} defends! Attack repelled.`, 'log-combat');
+    toast(`${def.name} repelled the attack!`, 'err');
+  }
+
+  render();
+}
+
+function doEndTurn() {
+  if (game.winner) return;
+  const p = game.players[game.currentIdx];
+  if (!p.collected) { toast('Collect resources first!', 'err'); return; }
+
+  p.collected = false;
+  game.traderOffer = null;
+  addLog(`${p.name} ends their turn.`, '');
+  game.currentIdx = (game.currentIdx + 1) % game.players.length;
+  if (game.currentIdx === 0) game.turnNumber++;
+
+  const next = game.players[game.currentIdx];
+  addLog(`${next.name}'s turn begins.`, '');
+  toast(`${next.name}'s turn`, '');
+  checkTrader();
+  render();
+}
+
+// ─────────────────────────────────────────────
+//  MODALS
+// ─────────────────────────────────────────────
+function openTraderModal(offer) {
+  document.getElementById('traderOfferText').innerHTML =
+    `Give <strong>${fmtRes(offer.give)}</strong> <span class="offer-arrow">→</span> Receive <strong>${fmtRes(offer.receive)}</strong>`;
+  document.getElementById('traderModal').style.display = 'flex';
+}
+
+function openAttackModal() {
+  if (game.winner) return;
+  const atk = game.players[game.currentIdx];
+  const atkWarriors = atk.board.filter(c => c.type === 'military');
+  if (atkWarriors.length === 0) { toast('No Warriors to attack with!', 'err'); return; }
+
+  const targets = document.getElementById('attackTargets');
+  targets.innerHTML = '';
+  game.players.forEach((p, idx) => {
+    if (idx === game.currentIdx) return;
+    const defW = p.board.filter(c => c.type === 'military');
+    const totDef = defW.reduce((s,w) => s+(w.def||0), 0);
+    const btn = document.createElement('button');
+    btn.className = 'target-btn';
+    btn.innerHTML = `<span>${p.name}</span><span class="target-def">DEF ${totDef} (${defW.length} warrior${defW.length!==1?'s':''})</span>`;
+    btn.onclick = () => doAttack(idx);
+    targets.appendChild(btn);
+  });
+
+  document.getElementById('attackModal').style.display = 'flex';
+}
+
+function closeModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+document.getElementById('btnAcceptTrade').onclick  = doAcceptTrade;
+document.getElementById('btnDeclineTrade').onclick = doDeclineTrade;
+
+// Close modals on backdrop click
+['traderModal','attackModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => {
+    if (e.target.id === id) closeModal(id);
+  });
+});
+
+// ─────────────────────────────────────────────
+//  WINNER SCREEN
+// ─────────────────────────────────────────────
+function showWinner(p) {
+  document.getElementById('winnerName').textContent = p.name;
+  const res = p.resources;
+  document.getElementById('winnerStats').innerHTML =
+    `${fmtRes(res)}<br/>Outposts: ${p.outpostCount}/3 · City Hall: ${p.hasCityHall ? '✓' : '✗'}`;
+  document.getElementById('winnerBanner').style.display = 'flex';
+}
+
+// ─────────────────────────────────────────────
+//  RENDER
+// ─────────────────────────────────────────────
+function render() {
+  if (!game) return;
+
+  // Topbar
+  document.getElementById('chipLobby').textContent   = `Code: ${game.lobbyCode}`;
+  document.getElementById('chipTurn').textContent    = `Turn ${game.turnNumber}`;
+  document.getElementById('chipCurrent').textContent = game.winner
+    ? `👑 ${game.winner} wins!`
+    : `${game.players[game.currentIdx].name}'s turn`;
+
+  // Players
+  const area = document.getElementById('playersArea');
+  area.innerHTML = game.players.map((p, idx) => renderPlayer(p, idx)).join('');
+
+  // Market
+  renderMarket();
+}
+
+function renderPlayer(p, idx) {
+  const isCurrent = idx === game.currentIdx && !game.winner;
+  const isWinner  = p.hasKingdomHall;
+
+  // Board chips
+  const boardChips = p.board.map(c => {
+    const cls = c.type === 'victory' ? 'victory' : c.type === 'military' ? 'special' : '';
+    return `<span class="chip ${cls}">${c.icon} ${c.name}</span>`;
+  }).join('');
+
+  // Special state chips
+  let stateChips = '';
+  if (p.hasCityHall) stateChips += `<span class="chip special">🏙️ City Hall (×2)</span>`;
+  const warriors = p.board.filter(c => c.type === 'military');
+  const totalDef = warriors.reduce((s,w) => s+(w.def||0), 0);
+  if (warriors.length > 0)
+    stateChips += `<span class="chip">⚔️ ${warriors.length} Warrior${warriors.length>1?'s':''} · DEF ${totalDef}</span>`;
+
+  // Victory progress bar
+  let progress = '';
+  if (!p.hasKingdomHall) {
+    const steps = (p.hasCityHall ? 1 : 0) + Math.min(p.outpostCount, 3) + 0;
+    const total = 5; // city hall(1) + 3 outposts + kingdom hall trigger
+    const filled = (p.hasCityHall ? 1 : 0) + p.outpostCount;
+    const pct = Math.min(100, Math.round(filled / 4 * 100));
+    progress = `
+      <div class="progress-row">
+        <div class="progress-label">
+          <span>Kingdom Hall Progress</span>
+          <span>${p.hasCityHall?'✓':'○'} City Hall · ${p.outpostCount}/3 Outposts</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+      </div>`;
+  }
+
+  // Action buttons (only for current player)
+  let actions = '';
+  if (isCurrent) {
+    const collectedLabel = p.collected
+      ? `<span class="collected-badge">✓ Collected</span>`
+      : `<button class="btn btn-gold" onclick="doCollect()">💰 Collect</button>`;
+
+    actions = `
+      <div class="action-row">
+        ${collectedLabel}
+        <button class="btn btn-red" onclick="openAttackModal()">⚔️ Attack</button>
+        <button class="btn btn-outline" onclick="doEndTurn()" ${!p.collected ? 'disabled title="Collect first"' : ''}>⏭ End Turn</button>
+      </div>`;
+  }
+
+  return `
+    <div class="player-panel ${isCurrent?'is-current':''} ${isWinner?'is-winner':''}" id="panel-${idx}">
+      <div class="ph">
+        <span class="p-name">${p.name}${isWinner?' 👑':''}</span>
+        <span class="p-badge ${isCurrent?'badge-turn':isWinner?'badge-win':'badge-wait'}">
+          ${isCurrent ? '▶ Your Turn' : isWinner ? '👑 Victor' : 'Waiting'}
+        </span>
+      </div>
+
+      <div class="res-row">
+        ${['food','wood','stone','gold'].map(r => `
+          <div class="res-tile">
+            <span class="res-emoji">${RES_META[r].emoji}</span>
+            <span class="res-val">${p.resources[r] || 0}</span>
+            <span class="res-lbl">${RES_META[r].label}</span>
+          </div>`).join('')}
+      </div>
+
+      ${progress}
+
+      <div class="board-row">${boardChips}${stateChips}</div>
+
+      ${actions}
+    </div>`;
+}
+
+function renderMarket() {
+  const p = game.players[game.currentIdx];
+  const grid = document.getElementById('marketGrid');
+
+  grid.innerHTML = MARKET_ORDER.map(cardId => {
+    const c = CARDS[cardId];
+    const affordable = canAfford(p, c.cost);
+    const isVictory  = cardId === 'kingdomHall';
+    const disabled   = game.winner || !affordable;
+
+    let extraDisabled = disabled;
+    if (cardId === 'kingdomHall' && (!p.hasCityHall || p.outpostCount < 3)) extraDisabled = true;
+
+    return `
+      <div class="mcard">
+        <div class="mcard-icon">${c.icon}</div>
+        <div class="mcard-info">
+          <div class="mcard-name">${c.name}</div>
+          <div class="mcard-cost">Cost: ${fmtRes(c.cost)}</div>
+          <div class="mcard-desc">${c.description}</div>
+        </div>
+        <button class="mcard-btn ${isVictory?'victory-btn':''}"
+          onclick="doPlayCard('${cardId}')"
+          ${extraDisabled ? 'disabled' : ''}>
+          ${affordable ? 'Play' : 'Buy'}
+        </button>
+      </div>`;
+  }).join('');
+}
+
+</script>
+</body>
+</html>
